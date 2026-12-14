@@ -1,0 +1,31 @@
+# Copy to config/packages/exp_solr_index_extras.yaml and adapt.
+exp_solr_index_extras:
+    # Score bonus of an exact title match (ExactTitleBoost criterion, ExactFirstSearch query type). 0 = off.
+    exact_title_boost: 50
+
+    # Also write these names into the engine's full text field, so a FullText search finds an item by the name
+    # of its folder or of what it relates to. Off by default: it changes the ranking of every full text search.
+    fulltext:
+        ancestor_names: false
+        related_names: false
+
+    # Ancestors at a depth up to this value are left out of the ancestor names (1 = the tree root).
+    ancestors:
+        skip_depth: 1
+
+    # Most relations and reverse relations read per item when indexing.
+    relations:
+        limit: 200
+
+    # Time zone used to cut the publish date into year and month ('' = PHP's default time zone).
+    publish_date:
+        timezone: ''
+
+    # Which fields each content type gets. Features: ancestor_names, relation_names, exact_title, publish_date.
+    # title_field: field identifier holding the title (default: the content name).
+    # '*' applies to every content type without its own entry.
+    content_types:
+        article:
+            features: [ancestor_names, relation_names, exact_title, publish_date]
+        folder:
+            features: [exact_title]

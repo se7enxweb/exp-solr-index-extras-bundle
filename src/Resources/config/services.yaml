@@ -1,0 +1,111 @@
+# Services of se7enxweb/exp-solr-index-extras-bundle.
+# The tags are what plugs the classes into the Solr search engine:
+#   ibexa.search.solr.field.mapper.content             -> content document, once per content
+#   ibexa.search.solr.field.mapper.content.translation -> content document, once per translation
+#   ibexa.search.solr.field.mapper.location            -> each location document
+#   ibexa.search.solr.field.mapper.block               -> content document AND each location document
+#   ibexa.search.solr.field.mapper.block.translation   -> the same, once per translation
+#   ibexa.search.solr.query.{content,location}.criterion.visitor / .sort_clause.visitor -> query side
+services:
+    _defaults:
+        autowire: false
+        autoconfigure: false
+        public: false
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\Text\TitleNormalizer: ~
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Content\Type\Handler'
+            - '%exp_solr_index_extras.content_types%'
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\NameLookup:
+        arguments: ['@Ibexa\Contracts\Core\Persistence\Content\Handler']
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\AncestorResolver:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Content\Location\Handler'
+            - '%exp_solr_index_extras.ancestors.skip_depth%'
+
+    # Field mappers (index side)
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\AncestorNamesContentFieldMapper:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Location\Handler'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\AncestorResolver'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\NameLookup'
+            - '%exp_solr_index_extras.fulltext.ancestor_names%'
+        tags:
+            - { name: ibexa.search.solr.field.mapper.content }
+            - { name: exp_solr_index_extras.field_mapper }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\AncestorNamesLocationFieldMapper:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Handler'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\AncestorResolver'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\NameLookup'
+        tags:
+            - { name: ibexa.search.solr.field.mapper.location }
+            - { name: exp_solr_index_extras.field_mapper }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\RelationNamesFieldMapper:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Handler'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\NameLookup'
+            - '%exp_solr_index_extras.fulltext.related_names%'
+            - '%exp_solr_index_extras.relations.limit%'
+        tags:
+            - { name: ibexa.search.solr.field.mapper.content.translation }
+            - { name: exp_solr_index_extras.field_mapper }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\ExactTitleFieldMapper:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Type\Handler'
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Text\TitleNormalizer'
+        tags:
+            - { name: ibexa.search.solr.field.mapper.block.translation }
+            - { name: exp_solr_index_extras.field_mapper }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\FieldMapper\PublishDateFieldMapper:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Config\ContentTypeFeatures'
+            - '%exp_solr_index_extras.publish_date.timezone%'
+        tags:
+            - { name: ibexa.search.solr.field.mapper.block }
+            - { name: exp_solr_index_extras.field_mapper }
+
+    # Query side
+    Se7enxweb\ExpSolrIndexExtrasBundle\Solr\CriterionVisitor\IndexExtrasCriterionVisitor:
+        arguments: ['@Se7enxweb\ExpSolrIndexExtrasBundle\Text\TitleNormalizer']
+        tags:
+            - { name: ibexa.search.solr.query.content.criterion.visitor }
+            - { name: ibexa.search.solr.query.location.criterion.visitor }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\Solr\CriterionVisitor\ExactTitleBoostVisitor:
+        arguments:
+            - '@Se7enxweb\ExpSolrIndexExtrasBundle\Text\TitleNormalizer'
+            - '%exp_solr_index_extras.exact_title_boost%'
+        tags:
+            - { name: ibexa.search.solr.query.content.criterion.visitor }
+            - { name: ibexa.search.solr.query.location.criterion.visitor }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\Solr\SortClauseVisitor\IndexExtrasSortClauseVisitor:
+        tags:
+            - { name: ibexa.search.solr.query.content.sort_clause.visitor }
+            - { name: ibexa.search.solr.query.location.sort_clause.visitor }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\QueryType\ExactFirstSearchQueryType:
+        arguments: ['%exp_solr_index_extras.exact_title_boost%']
+        tags:
+            - { name: ibexa.query_type }
+
+    Se7enxweb\ExpSolrIndexExtrasBundle\Command\InspectCommand:
+        arguments:
+            - '@Ibexa\Contracts\Core\Persistence\Handler'
+            - '@ibexa.spi.search'
+            - !tagged_iterator exp_solr_index_extras.field_mapper
+        tags:
+            - { name: console.command, command: 'exp:solr-index-extras:inspect' }
